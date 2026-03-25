@@ -1,0 +1,55 @@
+stages:
+  - load
+
+variables:
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+  HTTP_TARGET.HOST: "http://localhost:8000"
+  HTTP_TARGET.TIMEOUT: "120.0"
+  KAFKA.HOST: "localhost"
+  KAFKA.PORT: "9092"
+  GRPC.HOST: "localhost"
+  GRPC.PORT: "50051"
+  UPLOAD_SCENARIO: "http_smoke"
+
+before_script:
+  - python -V
+  - pip install uv
+  - uv sync
+
+load_http:
+  stage: load
+  script:
+    - uv run uvicorn mock_service.http_app:app --host 0.0.0.0 --port 8000 &
+    - uv run python -m locust -f scenarios/http/smoke/scenario.py --headless --config=scenarios/http/smoke/locust.conf
+  artifacts:
+    when: always
+    paths:
+      - reports/
+
+load_kafka:
+  stage: load
+  script:
+    - uv run python -m locust -f scenarios/kafka/example/scenario.py --headless --config=scenarios/kafka/example/locust.conf --users 1 --spawn-rate 1 --run-time 20s
+  artifacts:
+    when: always
+    paths:
+      - reports/
+
+load_grpc:
+  stage: load
+  script:
+    - uv run python -m mock_service.grpc_server &
+    - uv run python -m locust -f scenarios/grpc/echo/scenario.py --headless --config=scenarios/grpc/echo/locust.conf --users 1 --spawn-rate 1 --run-time 20s
+  artifacts:
+    when: always
+    paths:
+      - reports/
+
+upload_to_hub:
+  stage: load
+  script:
+    - uv run python scripts/upload_locust_results.py --hub-url "$LOAD_TEST_HUB_URL" --scenario "$UPLOAD_SCENARIO" --csv-path reports/locust-report_stats.csv
+  rules:
+    - if: '$LOAD_TEST_HUB_URL'
+  dependencies:
+    - load_http

@@ -1,0 +1,77 @@
+version: "3.9"
+
+services:
+  mock-http:
+    build: .
+    command: uvicorn mock_service.http_app:app --host 0.0.0.0 --port 8000
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+
+  mock-grpc:
+    build: .
+    command: python -m mock_service.grpc_server
+    ports:
+      - "50051:50051"
+    volumes:
+      - .:/app
+
+  locust-master:
+    build: .
+    command: >
+      locust
+      -f scenarios/http/smoke/scenario.py
+      --master
+      --web-host=0.0.0.0
+      --config=scenarios/http/smoke/locust.conf
+    ports:
+      - "8089:8089"
+    environment:
+      - LOCUST_MODE=master
+    volumes:
+      - .:/app
+    depends_on:
+      - mock-http
+
+  locust-worker:
+    build: .
+    command: >
+      locust
+      -f scenarios/http/smoke/scenario.py
+      --worker
+      --master-host=locust-master
+      --config=scenarios/http/smoke/locust.conf
+    depends_on:
+      - locust-master
+      - mock-http
+    environment:
+      - LOCUST_MODE=worker
+    volumes:
+      - .:/app
+
+  locust-exporter:
+    image: containersol/locust_exporter
+    ports:
+      - "9646:9646"
+    environment:
+      - LOCUST_EXPORTER_URI=http://locust-master:8089
+    depends_on:
+      - locust-master
+
+  prometheus:
+    image: prom/prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    volumes:
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning
