@@ -16,7 +16,6 @@ from typing import Literal
 from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 LibrdkafkaConfig = dict[str, str | int | float | bool]
 """Configuration dictionary accepted by confluent-kafka clients."""
 

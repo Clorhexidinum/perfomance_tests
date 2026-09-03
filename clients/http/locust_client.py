@@ -1,58 +1,55 @@
-"""HTTP-клиент с отправкой метрик запросов в Locust."""
+"""``HttpClient`` that reports every request to Locust."""
 
-import time
-from typing import Any
+from __future__ import annotations
 
-from httpx import URL, QueryParams, Response
-from locust import events
+from collections.abc import Callable
+from typing import TYPE_CHECKING, Any
 
-from clients.http.base_client import HTTPClient
+import httpx
+from httpx import URL, Response
+
+from clients.http.client import HttpClient
+from tools.locust.measure import measured_request
+
+if TYPE_CHECKING:
+    from locust.event import Events
 
 
-class LocustHTTPClient:
-    """Обертка HTTP-клиента, публикующая события запросов в Locust."""
+class LocustHttpClient(HttpClient):
+    """Drop-in replacement for :class:`HttpClient` that measures each call.
 
-    def __init__(self, client: HTTPClient) -> None:
-        self._client = client
+    * ``request_type`` is the HTTP verb, ``name`` is the URL path (or the ``name=`` override);
+    * 4xx/5xx responses are recorded as failures (``httpx.HTTPStatusError``) but still returned,
+      like Locust's own ``HttpUser`` client, so tasks can inspect them;
+    * transport errors (timeouts, connection refused) are recorded and re-raised.
+    """
 
-    def get(self, url: URL | str, params: QueryParams | None = None) -> Response:
-        start_time = time.time()
-        exception: Exception | None = None
-        response: Response | None = None
-        try:
-            response = self._client.get(url=url, params=params)
-            return response
-        except Exception as error:  # noqa: BLE001
-            exception = error
-            raise
-        finally:
-            elapsed_ms = (time.time() - start_time) * 1000.0
-            fire: Any = events.request.fire
-            fire(
-                request_type="http",
-                name=str(url),
-                response_time=elapsed_ms,
-                response_length=len(response.content) if response is not None else 0,
-                exception=exception,
-            )
+    def __init__(
+        self,
+        client: httpx.Client,
+        events: Events,
+        *,
+        context: Callable[[], dict[str, Any]] | None = None,
+    ) -> None:
+        super().__init__(client)
+        self._events = events
+        self._context = context or dict
 
-    def post(self, url: str, json: Any | None = None) -> Response:
-        start_time = time.time()
-        exception: Exception | None = None
-        response: Response | None = None
-        try:
-            response = self._client.post(url=url, json=json)
-            return response
-        except Exception as error:  # noqa: BLE001
-            exception = error
-            raise
-        finally:
-            elapsed_ms = (time.time() - start_time) * 1000.0
-            fire: Any = events.request.fire
-            fire(
-                request_type="http",
-                name=str(url),
-                response_time=elapsed_ms,
-                response_length=len(response.content) if response is not None else 0,
-                exception=exception,
-            )
+    def request(self, method: str, url: URL | str, *, name: str | None = None, **kwargs: Any) -> Response:
+        """Send one request and report it as ``<METHOD> <name or path>``."""
+        label = name or self._default_name(url)
+        with measured_request(self._events, method.upper(), label, context=self._context()) as meta:
+            response = super().request(method, url, **kwargs)
+            meta.response = response
+            meta.response_length = len(response.content)
+            if response.is_error:
+                try:
+                    response.raise_for_status()
+                except httpx.HTTPStatusError as exc:
+                    meta.exception = exc
+        return response
+
+    @staticmethod
+    def _default_name(url: URL | str) -> str:
+        # Path only: query strings and hosts would explode the number of stats rows.
+        return httpx.URL(str(url)).path or "/"

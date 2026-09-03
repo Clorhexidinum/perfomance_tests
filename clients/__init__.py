@@ -1,3 +1,1 @@
-from .http.base_client import HTTPClient
-
-__all__ = ["HTTPClient"]
+"""Transport clients grouped by protocol: ``clients.http``, ``clients.grpc``, ``clients.kafka``."""

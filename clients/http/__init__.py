@@ -1,6 +1,6 @@
-from .base_client import HTTPClient
-from .endpoints import ExampleAPIEndpoint
-from .example_api_client import ExampleApiClient
-from .locust_client import LocustHTTPClient
+from .client import HttpClient
+from .endpoints import ExampleEndpoint
+from .example_api import ExampleApi
+from .locust_client import LocustHttpClient
 
-__all__ = ["HTTPClient", "ExampleAPIEndpoint", "ExampleApiClient", "LocustHTTPClient"]
+__all__ = ["ExampleApi", "ExampleEndpoint", "HttpClient", "LocustHttpClient"]
