@@ -3,6 +3,8 @@ name = "performance-tests"
 version = "0.1.0"
 description = "Locust-based load-testing template for HTTP, gRPC and Kafka"
 requires-python = ">=3.12"
+license = "MIT"
+readme = "README.md"
 dependencies = [
     "locust>=2.43",
     "httpx>=0.28",

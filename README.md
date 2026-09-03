@@ -1,5 +1,9 @@
 # Load-testing template (Locust: HTTP, gRPC, Kafka)
 
+[![CI](https://github.com/Clorhexidinum/performance_tests/actions/workflows/ci.yml/badge.svg)](https://github.com/Clorhexidinum/performance_tests/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB.svg)
+
 A starting point for load tests that you fork and adapt to your service. It ships with:
 
 - one **scenario per protocol** (`scenarios/http/smoke`, `scenarios/grpc/echo`, `scenarios/kafka/example`) built on small, typed client layers that report every request to Locust the same way;
@@ -118,7 +122,12 @@ Containers reach the mocks by service name (`LOCUST_HOST=http://mock-http:8000`,
 
 ## CI
 
-`.gitlab-ci.yml` targets GitLab (the repository itself is hosted on GitHub; adapt as needed).
+Two pipelines ship with the template:
+
+- **GitHub Actions** (`.github/workflows/ci.yml`): on every push and pull request runs ruff, ty, pytest and the stub freshness check, then a 20-second Locust smoke run of the HTTP and gRPC scenarios against the mocks. This is what the badge above reports.
+- **GitLab CI** (`.gitlab-ci.yml`) for teams that run GitLab: the same checks plus real load jobs.
+
+GitLab pipeline in detail:
 
 - **check** stage on every branch and merge request: `ruff check` (with a code-quality report), `ruff format --check`, `ty check`, `pytest` (JUnit report), protobuf stubs up to date.
 - **load** stage: `load_http`, `load_grpc` (against the mocks, with a readiness wait) and `load_kafka` (single-node Kafka as a service container). They run automatically on scheduled and web-triggered pipelines and manually on the default branch. `PROFILE` selects the profile; each job uploads `reports/<job>*` as artifacts.
@@ -194,3 +203,7 @@ flowchart LR
   measure --> events["environment.events.request"]
   events --> stats["stats, CSV/HTML reports,<br/>locust_exporter -> Prometheus -> Grafana"]
 ```
+
+## License
+
+[MIT](LICENSE).

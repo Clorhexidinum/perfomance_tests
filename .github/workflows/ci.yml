@@ -1,0 +1,88 @@
+# GitHub Actions mirror of the GitLab `check` stage plus a short Locust smoke run against the mocks.
+# Load tests proper stay in .gitlab-ci.yml (schedule / manual); this workflow proves the template
+# lints, type-checks, tests and actually runs on every push and pull request.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Lint, types, tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - run: uv sync --locked
+
+      - name: ruff
+        run: |
+          uv run ruff check --output-format=github .
+          uv run ruff format --check .
+
+      - name: ty
+        run: uv run ty check
+
+      - name: pytest
+        run: uv run pytest --junitxml=reports/junit.xml
+
+      - name: protobuf stubs are up to date
+        run: uv run python scripts/generate_proto.py --check
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: junit
+          path: reports/junit.xml
+          if-no-files-found: ignore
+
+  smoke:
+    name: Locust smoke against the mocks
+    runs-on: ubuntu-latest
+    needs: check
+    env:
+      GRPC__TARGET: 127.0.0.1:50051
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - run: uv sync --locked --no-dev
+
+      - name: Start mock services
+        run: |
+          uv run uvicorn mock_service.http_app:app --host 127.0.0.1 --port 8000 > reports/mock-http.log 2>&1 &
+          uv run python -m mock_service.grpc_server --port 50051 > reports/mock-grpc.log 2>&1 &
+          uv run python scripts/wait_for.py http http://127.0.0.1:8000/ --timeout 30
+          uv run python scripts/wait_for.py grpc 127.0.0.1:50051 --timeout 30
+
+      - name: HTTP smoke (20s)
+        run: uv run locust -f scenarios/http/smoke/scenario.py --config profiles/smoke.conf --run-time 20s --csv reports/http-smoke
+
+      - name: gRPC smoke (20s)
+        run: uv run locust -f scenarios/grpc/echo/scenario.py --config profiles/smoke.conf --run-time 20s --csv reports/grpc-echo
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: locust-reports
+          path: reports/
