@@ -78,7 +78,7 @@ def check() -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point."""
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(description="Generate protobuf/gRPC stubs for proto/*.proto")
     parser.add_argument("--check", action="store_true", help="verify committed stubs instead of writing them")
     args = parser.parse_args(argv)
     if args.check:

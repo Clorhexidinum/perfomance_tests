@@ -41,3 +41,9 @@ python-version = "3.12"
 
 [tool.ty.src]
 exclude = ["proto/*_pb2_grpc.py"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = ["integration: needs live services (a broker, the mocks); not run in CI check stage"]
