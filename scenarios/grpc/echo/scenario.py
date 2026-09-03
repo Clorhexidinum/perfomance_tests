@@ -18,10 +18,12 @@ class GrpcEchoUser(GrpcBaseUser):
     """Calls ``EchoService.Ping`` and checks the echo."""
 
     def on_start(self) -> None:
+        """Build the typed client on the shared measured channel."""
         self.echo = EchoClient(self.channel, timeout=self.grpc_settings.timeout)
 
     @task
     def ping(self) -> None:
+        """Send a unique payload and verify the echo."""
         payload = f"ping-{uuid4()}"
         # The RPC itself is measured by the channel interceptor; this check lands in the Exceptions tab.
         if self.echo.ping(payload) != payload:

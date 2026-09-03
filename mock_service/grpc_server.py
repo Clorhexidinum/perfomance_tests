@@ -19,7 +19,7 @@ logger = logging.getLogger(__name__)
 class EchoServicer(echo_pb2_grpc.EchoServiceServicer):
     """Echoes the request message back."""
 
-    def Ping(self, request: echo_pb2.PingRequest, context: grpc.ServicerContext) -> echo_pb2.PingResponse:  # noqa: N802
+    def Ping(self, request: echo_pb2.PingRequest, context: grpc.ServicerContext) -> echo_pb2.PingResponse:
         """Return the same message."""
         del context
         return echo_pb2.PingResponse(message=request.message)

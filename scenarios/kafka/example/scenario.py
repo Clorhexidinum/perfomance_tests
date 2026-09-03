@@ -20,5 +20,6 @@ class KafkaExampleUser(KafkaBaseUser):
 
     @task
     def produce_example(self) -> None:
+        """Produce one envelope with a single event."""
         message = generate_example_message(count=1)
         self.producer.produce(ExampleTopic.INBOX, message.model_dump_json())

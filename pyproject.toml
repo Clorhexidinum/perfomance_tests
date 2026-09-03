@@ -25,23 +25,59 @@ dev = [
     "grpcio-tools>=1.71",
 ]
 
+# ----------------------------------------------------------------------------- ruff
 [tool.ruff]
 target-version = "py312"
 line-length = 120
 extend-exclude = ["proto/*_pb2.py", "proto/*_pb2.pyi", "proto/*_pb2_grpc.py"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "UP", "B", "SIM"]
+select = [
+    "E", "W",   # pycodestyle
+    "F",        # pyflakes
+    "I",        # isort
+    "N",        # pep8-naming
+    "UP",       # pyupgrade
+    "B",        # bugbear
+    "SIM",      # simplify
+    "BLE",      # no blind `except Exception` without a reason
+    "RUF",      # ruff-specific
+    "C4",       # comprehensions
+    "PTH",      # pathlib over os.path
+    "RET",      # return statements
+    "PERF",     # performance anti-patterns
+    "T20",      # no stray print()
+    "ANN",      # type annotations on public code
+    "D",        # docstrings
+]
+ignore = [
+    "ANN401",   # Any is legitimate for JSON payloads / **kwargs passthrough
+    "D100",     # module docstring (encouraged, not enforced)
+    "D104",     # package docstring
+    "D105",     # magic method docstring
+    "D107",     # __init__ docstring (documented on the class)
+    "RUF012",   # Locust class attributes (tasks, topics) are intentionally mutable class-level
+]
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["D", "ANN", "T20"]
+"scripts/**" = ["T20"]
+"mock_service/grpc_server.py" = ["N802"]  # generated servicer methods are CamelCase
 
 [tool.ruff.lint.isort]
 known-first-party = ["config", "clients", "contracts", "factories", "tools", "scenarios", "scripts", "mock_service", "proto"]
 
+# ------------------------------------------------------------------------------- ty
 [tool.ty.environment]
 python-version = "3.12"
 
 [tool.ty.src]
 exclude = ["proto/*_pb2_grpc.py"]
 
+# --------------------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]

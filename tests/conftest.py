@@ -8,12 +8,12 @@ import os
 
 os.environ.setdefault("LOCUST_SKIP_MONKEY_PATCH", "1")
 
-from pathlib import Path  # noqa: E402
+from pathlib import Path
 
-import pytest  # noqa: E402
-from locust.env import Environment  # noqa: E402
+import pytest
+from locust.env import Environment
 
-from config import get_settings  # noqa: E402
+from config import get_settings
 
 ROOT = Path(__file__).resolve().parents[1]
 SETTINGS_PREFIXES = ("HTTP__", "KAFKA__", "GRPC__", "LOCUST_")

@@ -1,6 +1,26 @@
+# Install once: uv run pre-commit install
+# Run on everything: uv run pre-commit run --all-files
+exclude: '(^|/)[^/]*_pb2(_grpc)?\.pyi?$'  # generated protobuf stubs
+
 repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: mixed-line-ending
+        args: [--fix=lf]
+      - id: check-yaml
+      - id: check-toml
+      - id: check-json
+      - id: check-added-large-files
+        args: [--maxkb=500]
+      - id: check-merge-conflict
+      - id: detect-private-key
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.11.13
+    rev: v0.15.6  # keep in sync with the ruff version in uv.lock
     hooks:
       - id: ruff-check
         args: [--fix]
@@ -9,7 +29,14 @@ repos:
   - repo: local
     hooks:
       - id: ty
-        name: ty
-        entry: uv run ty check .
+        name: ty check
+        entry: uv run ty check
         language: system
         pass_filenames: false
+        types_or: [python, pyi, toml]
+      - id: proto-stubs
+        name: protobuf stubs are up to date
+        entry: uv run python scripts/generate_proto.py --check
+        language: system
+        pass_filenames: false
+        files: '(^proto/.*\.proto$|^scripts/generate_proto\.py$)'

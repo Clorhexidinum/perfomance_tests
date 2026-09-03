@@ -22,10 +22,12 @@ class SmokeTasks(TypedTaskSet[HttpBaseUser]):
     """Independent read-only checks."""
 
     def on_start(self) -> None:
+        """Bind the API facade to the user's measured client."""
         self.api = ExampleApi(self.user.http)
 
     @task
     def health(self) -> None:
+        """GET / once."""
         # A 5xx is already recorded as a failure by LocustHttpClient; no raise_for_status() needed.
         self.api.health()
 
@@ -34,15 +36,18 @@ class CreateItemFlow(TypedSequentialTaskSet[HttpBaseUser]):
     """Create an item, read it back, then hand control back to the user."""
 
     def on_start(self) -> None:
+        """Bind the API facade to the user's measured client."""
         self.api = ExampleApi(self.user.http)
 
     @task
     def create_item(self) -> None:
+        """Step 1: create an item with a unique name."""
         self._item_id = f"locust-item-{uuid4()}"
         self.api.create_item(name=self._item_id)
 
     @task
     def read_item(self) -> None:
+        """Step 2: read it back, then return to the parent user."""
         self.api.get_item(self._item_id)
         self.interrupt()
 
