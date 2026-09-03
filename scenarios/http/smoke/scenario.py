@@ -5,17 +5,20 @@ from uuid import uuid4
 from httpx import Client
 from httpx import Timeout as HTTPXTimeout
 from locust import SequentialTaskSet, TaskSet, between, events, task
+from locust.env import Environment
 
 from clients.http import ExampleApiClient, HTTPClient, LocustHTTPClient
-from config import settings
+from config import get_settings
 from tools.locust.user import LocustBaseUser
 from tools.seeders.example_seeder import ExampleSeeder
 
 
 @events.test_start.add_listener
-def seed_on_test_start(environment: object, **kwargs: object) -> None:
-    del environment, kwargs
-    ExampleSeeder().seed(item_name=f"seed-item-{uuid4()}")
+def seed_on_test_start(environment: Environment, **kwargs: object) -> None:
+    del kwargs
+    if environment.host is None:
+        raise ValueError("--host is required for seeding")
+    ExampleSeeder().seed(item_name=f"seed-item-{uuid4()}", base_url=environment.host)
 
 
 class SmokeTaskSet(TaskSet):
@@ -60,11 +63,13 @@ class HttpTargetUser(LocustBaseUser):
 
     def on_start(self) -> None:
         """Initialize HTTP API client."""
-        if settings.http_target is None:
-            raise ValueError("HTTP target config is not set")
+        if self.host is None:
+            raise ValueError("--host is required (host= in locust.conf or LOCUST_HOST)")
+        http = get_settings().http
         self._raw_client = Client(
-            base_url=settings.http_target.host.unicode_string(),
-            timeout=HTTPXTimeout(settings.http_target.timeout),
+            base_url=self.host,
+            timeout=HTTPXTimeout(http.timeout),
+            verify=http.verify_ssl,
         )
         base_client = HTTPClient(client=self._raw_client)
         self.api = ExampleApiClient(client=LocustHTTPClient(client=base_client))

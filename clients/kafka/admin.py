@@ -2,12 +2,12 @@ from logging import Logger
 
 from confluent_kafka.admin import AdminClient
 
-from config import KafkaConfig
+from config import KafkaSettings
 
 
 class KafkaAdminClient:
-    def __init__(self, config: KafkaConfig, logger: Logger) -> None:
-        self._admin = AdminClient({"bootstrap.servers": config.bootstrap_servers})
+    def __init__(self, config: KafkaSettings, logger: Logger) -> None:
+        self._admin = AdminClient(config.to_librdkafka_config())
         self._logger = logger
 
     def create_topic(self, topic: str, num_partitions: int = 1, replication_factor: int = 1) -> None:

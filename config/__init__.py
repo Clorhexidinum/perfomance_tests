@@ -1,3 +1,3 @@
-from .settings import GRPCConfig, HTTPTargetConfig, KafkaConfig, LocustConfig, LoggingConfig, Settings, settings
+from .settings import GrpcSettings, HttpSettings, KafkaSettings, Settings, SettingsError, get_settings
 
-__all__ = ["HTTPTargetConfig", "KafkaConfig", "GRPCConfig", "LoggingConfig", "LocustConfig", "Settings", "settings"]
+__all__ = ["GrpcSettings", "HttpSettings", "KafkaSettings", "Settings", "SettingsError", "get_settings"]

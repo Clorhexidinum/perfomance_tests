@@ -4,21 +4,14 @@ from typing import Any
 
 from confluent_kafka import Producer
 
-from config import KafkaConfig
+from config import KafkaSettings
 
 
 class KafkaProducerClient:
-    def __init__(self, config: KafkaConfig, logger: Logger) -> None:
+    def __init__(self, config: KafkaSettings, logger: Logger) -> None:
         self._config = config
         self._logger = logger
-        producer_config: dict[str, str] = {"bootstrap.servers": self._config.bootstrap_servers}
-        if self._config.security_protocol != "PLAINTEXT":
-            producer_config["security.protocol"] = self._config.security_protocol
-        if self._config.sasl_mechanism:
-            producer_config["sasl.mechanism"] = self._config.sasl_mechanism
-            producer_config["sasl.username"] = self._config.sasl_username
-            producer_config["sasl.password"] = self._config.sasl_password
-        self._producer = Producer(producer_config)
+        self._producer = Producer(config.to_producer_config())
 
     def produce(self, topic: str, value: str, headers: Mapping[str, str] | None = None) -> None:
         encoded_headers: list[tuple[str, str | bytes | None]] | None = None

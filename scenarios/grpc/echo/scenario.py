@@ -7,7 +7,7 @@ from uuid import uuid4
 from locust import events, task
 
 from clients.grpc import ExampleGRPCClient, GRPCClient
-from config import settings
+from config import get_settings
 from tools.locust.user import LocustBaseUser
 
 
@@ -15,7 +15,7 @@ class GRPCEchoUser(LocustBaseUser):
     """Простой gRPC echo-пользователь."""
 
     def on_start(self) -> None:
-        self._grpc_client = GRPCClient(target=settings.grpc.target)
+        self._grpc_client = GRPCClient(target=get_settings().require_grpc().target)
         self._echo = ExampleGRPCClient(client=self._grpc_client)
 
     def on_stop(self) -> None:

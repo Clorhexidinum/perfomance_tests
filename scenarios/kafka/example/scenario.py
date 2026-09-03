@@ -6,7 +6,7 @@ from locust import task
 
 from clients.kafka import KafkaProducerClient, LocustKafkaProducer
 from clients.kafka.topics import ExampleKafkaTopic
-from config import settings
+from config import get_settings
 from contracts.example import ExampleMessage
 from factories.example_factory import generate_example_event
 from tools.locust.user import LocustBaseUser
@@ -19,7 +19,7 @@ class KafkaExampleUser(LocustBaseUser):
 
     def on_start(self) -> None:
         logger = getLogger("kafka-example-user")
-        client = KafkaProducerClient(config=settings.kafka, logger=logger)
+        client = KafkaProducerClient(config=get_settings().require_kafka(), logger=logger)
         self._producer = LocustKafkaProducer(producer=client, logger=logger)
         self._topic = str(ExampleKafkaTopic.EXAMPLE_INBOX)
 
