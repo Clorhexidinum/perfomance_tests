@@ -1,0 +1,14 @@
+# Normalize line endings: the repo is developed on Windows, CI and Docker run on Linux.
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.gif binary
+
+# Generated files: collapse in diffs / GitHub language stats.
+uv.lock linguist-generated=true
+*_pb2.py linguist-generated=true
+*_pb2.pyi linguist-generated=true
+*_pb2_grpc.py linguist-generated=true

@@ -1,3 +1,4 @@
+# Python
 __pycache__/
 *.py[cod]
 *$py.class
@@ -6,24 +7,30 @@ __pycache__/
 dist/
 build/
 
+# Virtual environments
 .venv/
 venv/
 
+# Secrets and local configuration (keep the example)
 .env
-.env.local
+.env.*
+!.env.example
 
+# Tool caches
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.ty_cache/
+.claude/
+.playwright-mcp/
+
+# IDEs
 .idea/
 .vscode/
 *.swp
 *.swo
 
-.mypy_cache/
-.ruff_cache/
-.pytest_cache/
-.playwright-mcp/
-
-reports/
+# Load-test output. The placeholder keeps the directory on a fresh clone.
+reports/*
 !reports/.gitkeep
-*.csv
-*.html
 *.log
