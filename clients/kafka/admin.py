@@ -1,32 +1,43 @@
-from logging import Logger
+"""Topic administration used by the optional ``KAFKA__ENSURE_TOPICS`` preflight."""
 
-from confluent_kafka.admin import AdminClient
+from __future__ import annotations
+
+import logging
+from collections.abc import Iterable
+
+from confluent_kafka import KafkaError, KafkaException
+from confluent_kafka.admin import AdminClient, NewTopic
 
 from config import KafkaSettings
 
+logger = logging.getLogger(__name__)
 
-class KafkaAdminClient:
-    def __init__(self, config: KafkaSettings, logger: Logger) -> None:
-        self._admin = AdminClient(config.to_librdkafka_config())
-        self._logger = logger
 
-    def create_topic(self, topic: str, num_partitions: int = 1, replication_factor: int = 1) -> None:
-        from confluent_kafka.admin import NewTopic
+def ensure_topics(
+    settings: KafkaSettings,
+    topics: Iterable[str],
+    *,
+    num_partitions: int = 1,
+    replication_factor: int = 1,
+    request_timeout: float = 10.0,
+) -> None:
+    """Create ``topics`` if they do not exist yet; existing topics are left untouched.
 
-        new_topic = NewTopic(
-            topic,
-            num_partitions=num_partitions,
-            replication_factor=replication_factor,
-        )
-        futures = self._admin.create_topics([new_topic])
-
-        for topic_name, future in futures.items():
-            try:
-                future.result()
-                self._logger.info("Kafka topic '%s' created", topic_name)
-            except Exception as error:  # noqa: BLE001
-                message = str(error)
-                if "TopicExistsError" in message:
-                    self._logger.info("Kafka topic '%s' already exists", topic_name)
-                else:
-                    self._logger.error("Failed to create Kafka topic '%s': %s", topic_name, message)
+    Raises:
+        confluent_kafka.KafkaException: for any error other than "topic already exists".
+    """
+    names = sorted(set(topics))
+    if not names:
+        return
+    admin = AdminClient(settings.to_librdkafka_config())
+    requests = [NewTopic(name, num_partitions=num_partitions, replication_factor=replication_factor) for name in names]
+    for name, future in admin.create_topics(requests, request_timeout=request_timeout).items():
+        try:
+            future.result()
+        except KafkaException as exc:
+            error = exc.args[0] if exc.args else None
+            if isinstance(error, KafkaError) and error.code() == KafkaError.TOPIC_ALREADY_EXISTS:
+                logger.info("Kafka topic %s already exists", name)
+                continue
+            raise
+        logger.info("Created Kafka topic %s", name)

@@ -1,30 +1,24 @@
-"""Шаблонный Kafka-сценарий с универсальным примерным payload."""
+"""Kafka producer scenario: one JSON envelope per task iteration.
 
-from logging import getLogger
+Run against the local broker::
+
+    docker compose --profile kafka up -d kafka
+    uv run locust -f scenarios/kafka/example/scenario.py --config profiles/constant_100rps_5m.conf
+"""
 
 from locust import task
 
-from clients.kafka import KafkaProducerClient, LocustKafkaProducer
-from clients.kafka.topics import ExampleKafkaTopic
-from config import get_settings
-from contracts.example import ExampleMessage
-from factories.example_factory import generate_example_event
-from tools.locust.user import LocustBaseUser
+from clients.kafka.topics import ExampleTopic
+from factories.example import generate_example_message
+from tools.locust.kafka_user import KafkaBaseUser
 
 
-class KafkaExampleUser(LocustBaseUser):
-    """Референсный Kafka-пользователь для переиспользуемого шаблона."""
+class KafkaExampleUser(KafkaBaseUser):
+    """Produces :class:`~contracts.example.ExampleMessage` payloads to the inbox topic."""
 
-    fixed_count = 2
-
-    def on_start(self) -> None:
-        logger = getLogger("kafka-example-user")
-        client = KafkaProducerClient(config=get_settings().require_kafka(), logger=logger)
-        self._producer = LocustKafkaProducer(producer=client, logger=logger)
-        self._topic = str(ExampleKafkaTopic.EXAMPLE_INBOX)
+    topics = (ExampleTopic.INBOX,)
 
     @task
     def produce_example(self) -> None:
-        """Отправить один примерный payload в Kafka."""
-        message = ExampleMessage(data=[generate_example_event()])
-        self._producer.produce(topic=self._topic, payload=message.model_dump_json())
+        message = generate_example_message(count=1)
+        self.producer.produce(ExampleTopic.INBOX, message.model_dump_json())

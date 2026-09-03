@@ -1,5 +1,9 @@
+"""Topic names used by the example Kafka scenario. Add your topics here."""
+
 from enum import StrEnum
 
 
-class ExampleKafkaTopic(StrEnum):
-    EXAMPLE_INBOX = "example-service.events.inbox"
+class ExampleTopic(StrEnum):
+    """Topics of the example service."""
+
+    INBOX = "example-service.events.inbox"
