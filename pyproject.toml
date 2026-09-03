@@ -28,9 +28,16 @@ dev = [
 [tool.ruff]
 target-version = "py312"
 line-length = 120
+extend-exclude = ["proto/*_pb2.py", "proto/*_pb2.pyi", "proto/*_pb2_grpc.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "clients", "contracts", "factories", "tools", "scenarios", "scripts", "mock_service"]
+known-first-party = ["config", "clients", "contracts", "factories", "tools", "scenarios", "scripts", "mock_service", "proto"]
+
+[tool.ty.environment]
+python-version = "3.12"
+
+[tool.ty.src]
+exclude = ["proto/*_pb2_grpc.py"]

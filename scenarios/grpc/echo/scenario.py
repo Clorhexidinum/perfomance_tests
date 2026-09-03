@@ -1,45 +1,28 @@
-"""gRPC echo-сценарий для Locust."""
+"""gRPC echo scenario: one unary ``Ping`` per task iteration.
 
-import time
-from typing import Any
+Run against the mock service::
+
+    uv run python -m mock_service.grpc_server
+    GRPC__TARGET=localhost:50051 uv run locust -f scenarios/grpc/echo/scenario.py --config profiles/smoke.conf
+"""
+
 from uuid import uuid4
 
-from locust import events, task
+from locust import task
 
-from clients.grpc import ExampleGRPCClient, GRPCClient
-from config import get_settings
-from tools.locust.user import LocustBaseUser
+from clients.grpc.echo_client import EchoClient
+from tools.locust.grpc_user import GrpcBaseUser
 
 
-class GRPCEchoUser(LocustBaseUser):
-    """Простой gRPC echo-пользователь."""
+class GrpcEchoUser(GrpcBaseUser):
+    """Calls ``EchoService.Ping`` and checks the echo."""
 
     def on_start(self) -> None:
-        self._grpc_client = GRPCClient(target=get_settings().require_grpc().target)
-        self._echo = ExampleGRPCClient(client=self._grpc_client)
-
-    def on_stop(self) -> None:
-        self._grpc_client.close()
+        self.echo = EchoClient(self.channel, timeout=self.grpc_settings.timeout)
 
     @task
     def ping(self) -> None:
-        """Отправить ping-сообщение и записать метрики Locust."""
         payload = f"ping-{uuid4()}"
-        start_time = time.time()
-        exception: Exception | None = None
-        try:
-            response = self._echo.ping(payload)
-            if response != payload:
-                raise ValueError("Unexpected gRPC response payload")
-        except Exception as error:  # noqa: BLE001
-            exception = error
-        finally:
-            total_time = (time.time() - start_time) * 1000.0
-            fire: Any = events.request.fire
-            fire(
-                request_type="grpc",
-                name="/example.v1.EchoService/Ping",
-                response_time=total_time,
-                response_length=len(payload),
-                exception=exception,
-            )
+        # The RPC itself is measured by the channel interceptor; this check lands in the Exceptions tab.
+        if self.echo.ping(payload) != payload:
+            raise ValueError("Echo payload mismatch")

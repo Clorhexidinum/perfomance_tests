@@ -1,4 +1,5 @@
-from .base_client import GRPCClient
-from .example_grpc_client import ExampleGRPCClient
+from .channel import create_channel
+from .echo_client import EchoClient
+from .locust_interceptor import LocustGrpcInterceptor
 
-__all__ = ["GRPCClient", "ExampleGRPCClient"]
+__all__ = ["EchoClient", "LocustGrpcInterceptor", "create_channel"]
