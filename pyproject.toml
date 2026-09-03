@@ -1,28 +1,28 @@
 [project]
 name = "performance-tests"
 version = "0.1.0"
-description = "Performance testing framework with Locust, HTTP and Kafka support"
+description = "Locust-based load-testing template for HTTP, gRPC and Kafka"
 requires-python = ">=3.12"
 dependencies = [
-    "locust>=2.32",
+    "locust>=2.43",
     "httpx>=0.28",
     "confluent-kafka>=2.10",
     "grpcio>=1.71",
-    "grpcio-tools>=1.71",
-    "protobuf>=5.29",
+    "protobuf>=6.33",
     "fastapi>=0.115",
     "uvicorn>=0.34",
     "pydantic>=2.11",
     "pydantic-settings>=2.9",
     "faker>=37.0",
-    "python-dotenv>=1.1",
 ]
 
 [dependency-groups]
 dev = [
-    "ruff>=0.11",
-    "ty>=0.0.1a14",
-    "pre-commit>=3.8",
+    "ruff>=0.15",
+    "ty>=0.0.24",
+    "pre-commit>=4.0",
+    "pytest>=9.0",
+    "grpcio-tools>=1.71",
 ]
 
 [tool.ruff]
@@ -33,5 +33,4 @@ line-length = 120
 select = ["E", "F", "I", "UP", "B", "SIM"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["config", "clients", "contracts", "factories", "tools", "scenarios", "shapes", "scripts", "mock_service"]
-
+known-first-party = ["config", "clients", "contracts", "factories", "tools", "scenarios", "scripts", "mock_service"]

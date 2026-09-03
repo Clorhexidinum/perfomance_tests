@@ -847,19 +847,19 @@ dependencies = [
     { name = "faker" },
     { name = "fastapi" },
     { name = "grpcio" },
-    { name = "grpcio-tools" },
     { name = "httpx" },
     { name = "locust" },
     { name = "protobuf" },
     { name = "pydantic" },
     { name = "pydantic-settings" },
-    { name = "python-dotenv" },
     { name = "uvicorn" },
 ]
 
 [package.dev-dependencies]
 dev = [
+    { name = "grpcio-tools" },
     { name = "pre-commit" },
+    { name = "pytest" },
     { name = "ruff" },
     { name = "ty" },
 ]
@@ -870,21 +870,21 @@ requires-dist = [
     { name = "faker", specifier = ">=37.0" },
     { name = "fastapi", specifier = ">=0.115" },
     { name = "grpcio", specifier = ">=1.71" },
-    { name = "grpcio-tools", specifier = ">=1.71" },
     { name = "httpx", specifier = ">=0.28" },
-    { name = "locust", specifier = ">=2.32" },
-    { name = "protobuf", specifier = ">=5.29" },
+    { name = "locust", specifier = ">=2.43" },
+    { name = "protobuf", specifier = ">=6.33" },
     { name = "pydantic", specifier = ">=2.11" },
     { name = "pydantic-settings", specifier = ">=2.9" },
-    { name = "python-dotenv", specifier = ">=1.1" },
     { name = "uvicorn", specifier = ">=0.34" },
 ]
 
 [package.metadata.requires-dev]
 dev = [
-    { name = "pre-commit", specifier = ">=3.8" },
-    { name = "ruff", specifier = ">=0.11" },
-    { name = "ty", specifier = ">=0.0.1a14" },
+    { name = "grpcio-tools", specifier = ">=1.71" },
+    { name = "pre-commit", specifier = ">=4.0" },
+    { name = "pytest", specifier = ">=9.0" },
+    { name = "ruff", specifier = ">=0.15" },
+    { name = "ty", specifier = ">=0.0.24" },
 ]
 
 [[package]]

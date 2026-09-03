@@ -9,9 +9,6 @@ from locust import events, task
 from clients.grpc import ExampleGRPCClient, GRPCClient
 from config import settings
 from tools.locust.user import LocustBaseUser
-from tools.logging import configure_logging
-
-configure_logging()
 
 
 class GRPCEchoUser(LocustBaseUser):

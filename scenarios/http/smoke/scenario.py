@@ -9,10 +9,7 @@ from locust import SequentialTaskSet, TaskSet, between, events, task
 from clients.http import ExampleApiClient, HTTPClient, LocustHTTPClient
 from config import settings
 from tools.locust.user import LocustBaseUser
-from tools.logging import configure_logging
 from tools.seeders.example_seeder import ExampleSeeder
-
-configure_logging()
 
 
 @events.test_start.add_listener

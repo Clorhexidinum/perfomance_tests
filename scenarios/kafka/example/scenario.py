@@ -10,9 +10,6 @@ from config import settings
 from contracts.example import ExampleMessage
 from factories.example_factory import generate_example_event
 from tools.locust.user import LocustBaseUser
-from tools.logging import configure_logging
-
-configure_logging()
 
 
 class KafkaExampleUser(LocustBaseUser):
