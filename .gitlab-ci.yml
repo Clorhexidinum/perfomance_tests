@@ -1,55 +1,137 @@
-stages:
-  - load
+# GitLab CI for the Locust load-testing template.
+# The repository itself is hosted on GitHub; this pipeline is for teams that run GitLab.
+#
+# Adapt when forking:
+#   - image tag (uv / Python version), PROFILE default, artifact retention
+#   - `rules` on the load jobs (when load tests may run)
+#   - targets for real environments: set LOCUST_HOST, GRPC__TARGET, KAFKA__* as protected CI/CD variables
+#     and drop the mock services from before_script
+
+stages: [check, load]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never                      # avoid duplicate branch + merge-request pipelines
+    - if: $CI_COMMIT_BRANCH
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+
+default:
+  image: ghcr.io/astral-sh/uv:0.8.4-python3.12-bookworm-slim
+  interruptible: true
+  cache:
+    key:
+      files: [uv.lock]
+    paths: [.uv-cache/]
 
 variables:
-  PIP_DISABLE_PIP_VERSION_CHECK: "1"
-  HTTP_TARGET.HOST: "http://localhost:8000"
-  HTTP_TARGET.TIMEOUT: "120.0"
-  KAFKA.HOST: "localhost"
-  KAFKA.PORT: "9092"
-  GRPC.HOST: "localhost"
-  GRPC.PORT: "50051"
-  UPLOAD_SCENARIO: "http_smoke"
+  UV_CACHE_DIR: $CI_PROJECT_DIR/.uv-cache
+  UV_LINK_MODE: copy
+  UV_PYTHON_DOWNLOADS: never
+  GIT_DEPTH: "1"
+  PROFILE: smoke                       # override per pipeline, e.g. PROFILE=constant_100rps_5m
+  LOCUST_LOGLEVEL: INFO
 
-before_script:
-  - python -V
-  - pip install uv
-  - uv sync
+# ------------------------------------------------------------------------------ check
+.check:
+  stage: check
+  before_script:
+    - uv sync --locked                 # includes the dev group (ruff, ty, pytest, grpcio-tools)
+
+lint:
+  extends: .check
+  script:
+    - uv run ruff check --output-format=gitlab . > ruff-codequality.json || true
+    - uv run ruff check .
+    - uv run ruff format --check .
+  artifacts:
+    reports:
+      codequality: ruff-codequality.json
+    expire_in: 1 week
+
+typecheck:
+  extends: .check
+  script:
+    - uv run ty check
+
+test:
+  extends: .check
+  script:
+    - mkdir -p reports
+    - uv run pytest --junitxml=reports/junit.xml
+  artifacts:
+    when: always
+    reports:
+      junit: reports/junit.xml
+    expire_in: 1 week
+
+proto-stubs:
+  extends: .check
+  script:
+    - uv run python scripts/generate_proto.py --check   # fails when committed proto/*_pb2* are stale
+
+# ------------------------------------------------------------------------------- load
+.load:
+  stage: load
+  resource_group: load-tests           # never run two load jobs at the same time
+  timeout: 45m
+  variables:
+    LOCUST_HOST: http://localhost:8000
+    HTTP__TIMEOUT: "30"
+    GRPC__TARGET: localhost:50051
+  before_script:
+    - uv sync --locked --no-dev
+    - mkdir -p reports
+  artifacts:
+    when: always
+    paths: [reports/]
+    expire_in: 2 weeks
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "schedule"
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+      when: manual
+      allow_failure: true
 
 load_http:
-  stage: load
+  extends: .load
   script:
-    - uv run uvicorn mock_service.http_app:app --host 0.0.0.0 --port 8000 &
-    - uv run python -m locust -f scenarios/http/smoke/scenario.py --headless --config=scenarios/http/smoke/locust.conf
-  artifacts:
-    when: always
-    paths:
-      - reports/
-
-load_kafka:
-  stage: load
-  script:
-    - uv run python -m locust -f scenarios/kafka/example/scenario.py --headless --config=scenarios/kafka/example/locust.conf --users 1 --spawn-rate 1 --run-time 20s
-  artifacts:
-    when: always
-    paths:
-      - reports/
+    - uv run uvicorn mock_service.http_app:app --host 0.0.0.0 --port 8000 > reports/mock-http.log 2>&1 &
+    - uv run python scripts/wait_for.py http http://localhost:8000/ --timeout 30
+    - uv run locust -f scenarios/http/smoke/scenario.py --config profiles/$PROFILE.conf --headless --csv reports/$CI_JOB_NAME --html reports/$CI_JOB_NAME.html
 
 load_grpc:
-  stage: load
+  extends: .load
   script:
-    - uv run python -m mock_service.grpc_server &
-    - uv run python -m locust -f scenarios/grpc/echo/scenario.py --headless --config=scenarios/grpc/echo/locust.conf --users 1 --spawn-rate 1 --run-time 20s
-  artifacts:
-    when: always
-    paths:
-      - reports/
+    - uv run python -m mock_service.grpc_server > reports/mock-grpc.log 2>&1 &
+    - uv run python scripts/wait_for.py grpc localhost:50051 --timeout 30
+    - uv run locust -f scenarios/grpc/echo/scenario.py --config profiles/$PROFILE.conf --headless --csv reports/$CI_JOB_NAME --html reports/$CI_JOB_NAME.html
 
-upload_to_hub:
-  stage: load
+load_kafka:
+  extends: .load
+  services:
+    - name: apache/kafka:4.3.1
+      alias: kafka
+  variables:
+    # Job variables are passed to service containers too; KAFKA_* configure the single-node KRaft broker.
+    KAFKA__BOOTSTRAP_SERVERS: kafka:9092
+    KAFKA__ENSURE_TOPICS: "true"
+    KAFKA_NODE_ID: "1"
+    KAFKA_PROCESS_ROLES: broker,controller
+    KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+    KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+    KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+    KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+    KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+    KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+    KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+    KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+    KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+    KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    KAFKA_LOG_DIRS: /tmp/kraft-combined-logs
+    CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
   script:
-    - uv run python scripts/upload_locust_results.py --hub-url "$LOAD_TEST_HUB_URL" --scenario "$UPLOAD_SCENARIO" --csv-path reports/locust-report_stats.csv
-  rules:
-    - if: '$LOAD_TEST_HUB_URL'
-  dependencies:
-    - load_http
+    - uv run python scripts/wait_for.py kafka kafka:9092 --timeout 90
+    - uv run locust -f scenarios/kafka/example/scenario.py --config profiles/$PROFILE.conf --headless --csv reports/$CI_JOB_NAME --html reports/$CI_JOB_NAME.html
