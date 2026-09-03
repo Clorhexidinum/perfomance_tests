@@ -17,6 +17,10 @@ from pydantic import BaseModel, Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+LibrdkafkaConfig = dict[str, str | int | float | bool]
+"""Configuration dictionary accepted by confluent-kafka clients."""
+
+
 class SettingsError(RuntimeError):
     """Raised when a scenario needs a settings section that is not configured."""
 
@@ -43,9 +47,9 @@ class KafkaSettings(BaseModel):
         description="Create the scenario's topics on test start (for local brokers with admin rights).",
     )
 
-    def to_librdkafka_config(self) -> dict[str, str | int]:
+    def to_librdkafka_config(self) -> LibrdkafkaConfig:
         """Connection-level librdkafka properties shared by producers and admin clients."""
-        config: dict[str, str | int] = {
+        config: LibrdkafkaConfig = {
             "bootstrap.servers": self.bootstrap_servers,
             "security.protocol": self.security_protocol,
         }
@@ -57,7 +61,7 @@ class KafkaSettings(BaseModel):
                 config["sasl.password"] = self.sasl_password.get_secret_value()
         return config
 
-    def to_producer_config(self) -> dict[str, str | int]:
+    def to_producer_config(self) -> LibrdkafkaConfig:
         """Full librdkafka configuration for a producer."""
         return {
             **self.to_librdkafka_config(),
